@@ -1,0 +1,6 @@
+{
+  "name": "RAGE ARENA",
+  "description": "Multilingual AI social battle platform — talk, roast, debate, and compete in real-time voice and text battles.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

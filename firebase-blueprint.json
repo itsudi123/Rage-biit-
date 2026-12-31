@@ -1,0 +1,207 @@
+{
+  "entities": {
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Public, non-PII competitor profile used for arena dashboard and global leaderboards.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "handle": { "type": "string", "minLength": 2, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "photoUrl": { "type": "string", "maxLength": 512 },
+        "xp": { "type": "integer" },
+        "level": { "type": "integer" },
+        "rankTitle": { "type": "string", "maxLength": 40 },
+        "league": { "type": "string", "enum": ["Bronze", "Silver", "Gold", "Platinum", "Apex"] },
+        "wins": { "type": "integer" },
+        "losses": { "type": "integer" },
+        "streak": { "type": "integer" },
+        "bestStreak": { "type": "integer" },
+        "preferredLanguage": { "type": "string", "maxLength": 32 },
+        "roastIntensity": { "type": "string", "enum": ["playful", "spicy", "savage"] },
+        "unlockedCharacters": { "type": "array" },
+        "earnedBadges": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "handle",
+        "xp",
+        "level",
+        "rankTitle",
+        "league",
+        "wins",
+        "losses",
+        "streak",
+        "bestStreak",
+        "preferredLanguage",
+        "roastIntensity",
+        "unlockedCharacters",
+        "earnedBadges",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PrivateUser": {
+      "title": "PrivateUser",
+      "description": "Strictly owner-only PII and private account preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "soundEnabled": { "type": "boolean" },
+        "autoSpeak": { "type": "boolean" },
+        "blockedUserIds": { "type": "array" },
+        "dailyChallengeDate": { "type": "string", "maxLength": 20 },
+        "dailyBattlesCount": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "soundEnabled", "autoSpeak", "blockedUserIds", "updatedAt"]
+    },
+    "Battle": {
+      "title": "Battle",
+      "description": "Completed battle summary and AI judge verdict record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mode": { "type": "string", "enum": ["human_ai", "roast_royale", "rage_bait", "debate_wars", "voice_battle", "human_vs_human"] },
+        "opponentId": { "type": "string", "maxLength": 128 },
+        "opponentName": { "type": "string", "maxLength": 64 },
+        "opponentType": { "type": "string", "enum": ["ai", "human"] },
+        "language": { "type": "string", "maxLength": 32 },
+        "intensity": { "type": "string", "enum": ["playful", "spicy", "savage"] },
+        "topic": { "type": "string", "maxLength": 200 },
+        "winner": { "type": "string", "enum": ["player", "opponent", "draw"] },
+        "playerScore": { "type": "number" },
+        "opponentScore": { "type": "number" },
+        "xpEarned": { "type": "integer" },
+        "bestComeback": { "type": "string", "maxLength": 400 },
+        "funniestMoment": { "type": "string", "maxLength": 400 },
+        "summary": { "type": "string", "maxLength": 600 },
+        "creativity": { "type": "number" },
+        "humour": { "type": "number" },
+        "originality": { "type": "number" },
+        "timing": { "type": "number" },
+        "delivery": { "type": "number" },
+        "status": { "type": "string", "enum": ["completed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "mode",
+        "opponentId",
+        "opponentName",
+        "opponentType",
+        "language",
+        "intensity",
+        "winner",
+        "playerScore",
+        "opponentScore",
+        "xpEarned",
+        "bestComeback",
+        "funniestMoment",
+        "summary",
+        "creativity",
+        "humour",
+        "originality",
+        "timing",
+        "delivery",
+        "status",
+        "createdAt"
+      ]
+    },
+    "BattleMessage": {
+      "title": "BattleMessage",
+      "description": "Individual turn message inside a battle transcript subcollection.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sender": { "type": "string", "enum": ["player", "opponent", "system"] },
+        "senderName": { "type": "string", "maxLength": 64 },
+        "text": { "type": "string", "maxLength": 1200 },
+        "language": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "sender", "senderName", "text", "language", "createdAt"]
+    },
+    "Friendship": {
+      "title": "Friendship",
+      "description": "Bidirectional friendship / rivalry connection between two users.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "requesterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recipientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "requesterName": { "type": "string", "maxLength": 64 },
+        "recipientName": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "blocked"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "requesterId", "recipientId", "requesterName", "recipientName", "status", "createdAt", "updatedAt"]
+    },
+    "Report": {
+      "title": "Report",
+      "description": "Safety moderation report submitted by a verified user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reporterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetType": { "type": "string", "enum": ["user", "battle", "ai_response"] },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "reason": { "type": "string", "maxLength": 120 },
+        "details": { "type": "string", "maxLength": 800 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "reporterId", "targetType", "targetId", "reason", "details", "createdAt"]
+    },
+    "TournamentEntry": {
+      "title": "TournamentEntry",
+      "description": "User registration entry for a weekly arena tournament.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tournamentId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 64 },
+        "preferredLanguage": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "tournamentId", "displayName", "preferredLanguage", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/public_profiles/{userId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Public competitor profiles and leaderboard entries."
+    },
+    "/private_users/{userId}": {
+      "schema": { "$ref": "#/entities/PrivateUser" },
+      "description": "Owner-only PII (email) and private preferences."
+    },
+    "/battles/{battleId}": {
+      "schema": { "$ref": "#/entities/Battle" },
+      "description": "Battle summary records owned by a player."
+    },
+    "/battles/{battleId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/BattleMessage" },
+      "description": "Battle transcript turns gated by parent battle ownership."
+    },
+    "/friendships/{friendshipId}": {
+      "schema": { "$ref": "#/entities/Friendship" },
+      "description": "Friendships and challenge links between two users."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/Report" },
+      "description": "Safety and moderation reports (create-only by reporter)."
+    },
+    "/tournament_entries/{entryId}": {
+      "schema": { "$ref": "#/entities/TournamentEntry" },
+      "description": "Tournament registrations owned by participants."
+    }
+  }
+}

@@ -1,0 +1,365 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Shared Hardened Primitives ----
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalPhotoUrl(data) {
+      return !('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 512);
+    }
+
+    function isValidOptionalTopic(data) {
+      return !('topic' in data) || (data.topic is string && data.topic.size() <= 200);
+    }
+
+    function isValidOptionalDaily(data) {
+      return (!('dailyChallengeDate' in data) || (data.dailyChallengeDate is string && data.dailyChallengeDate.size() <= 20))
+        && (!('dailyBattlesCount' in data) || (data.dailyBattlesCount is int && data.dailyBattlesCount >= 0 && data.dailyBattlesCount <= 500));
+    }
+
+    function isValidStringList(val, maxSize) {
+      return val is list && val.size() <= maxSize && (val.size() == 0 || (val[0] is string && val[0].size() <= 128));
+    }
+
+    // ---- Entity Validation Blueprints ----
+    function isValidPublicProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'handle', 'xp', 'level', 'rankTitle', 'league',
+          'wins', 'losses', 'streak', 'bestStreak', 'preferredLanguage',
+          'roastIntensity', 'unlockedCharacters', 'earnedBadges', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'handle', 'photoUrl', 'xp', 'level', 'rankTitle', 'league',
+          'wins', 'losses', 'streak', 'bestStreak', 'preferredLanguage',
+          'roastIntensity', 'unlockedCharacters', 'earnedBadges', 'createdAt', 'updatedAt'
+        ])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && isValidString(data.displayName, 1, 60)
+        && isValidString(data.handle, 2, 32)
+        && data.handle.matches('^[a-zA-Z0-9_\\-]+$')
+        && isValidOptionalPhotoUrl(data)
+        && data.xp is int && data.xp >= 0 && data.xp <= 10000000
+        && data.level is int && data.level >= 1 && data.level <= 500
+        && isValidString(data.rankTitle, 1, 40)
+        && data.league in ['Bronze', 'Silver', 'Gold', 'Platinum', 'Apex']
+        && data.wins is int && data.wins >= 0 && data.wins <= 100000
+        && data.losses is int && data.losses >= 0 && data.losses <= 100000
+        && data.streak is int && data.streak >= 0 && data.streak <= 10000
+        && data.bestStreak is int && data.bestStreak >= 0 && data.bestStreak <= 10000
+        && isValidString(data.preferredLanguage, 1, 32)
+        && data.roastIntensity in ['playful', 'spicy', 'savage']
+        && isValidStringList(data.unlockedCharacters, 12)
+        && isValidStringList(data.earnedBadges, 30)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateUser(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'email', 'soundEnabled', 'autoSpeak', 'blockedUserIds', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'email', 'soundEnabled', 'autoSpeak', 'blockedUserIds',
+          'dailyChallengeDate', 'dailyBattlesCount', 'updatedAt'
+        ])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && isValidString(data.email, 0, 200)
+        && data.soundEnabled is bool
+        && data.autoSpeak is bool
+        && isValidStringList(data.blockedUserIds, 50)
+        && isValidOptionalDaily(data)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBattle(data, battleId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'mode', 'opponentId', 'opponentName', 'opponentType',
+          'language', 'intensity', 'winner', 'playerScore', 'opponentScore',
+          'xpEarned', 'bestComeback', 'funniestMoment', 'summary',
+          'creativity', 'humour', 'originality', 'timing', 'delivery', 'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'mode', 'opponentId', 'opponentName', 'opponentType',
+          'language', 'intensity', 'topic', 'winner', 'playerScore', 'opponentScore',
+          'xpEarned', 'bestComeback', 'funniestMoment', 'summary',
+          'creativity', 'humour', 'originality', 'timing', 'delivery', 'status', 'createdAt'
+        ])
+        && data.id == battleId
+        && isValidId(data.id)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.mode in ['human_ai', 'roast_royale', 'rage_bait', 'debate_wars', 'voice_battle', 'human_vs_human']
+        && isValidString(data.opponentId, 1, 128)
+        && isValidString(data.opponentName, 1, 64)
+        && data.opponentType in ['ai', 'human']
+        && isValidString(data.language, 1, 32)
+        && data.intensity in ['playful', 'spicy', 'savage']
+        && isValidOptionalTopic(data)
+        && data.winner in ['player', 'opponent', 'draw']
+        && data.playerScore is number && data.playerScore >= 0 && data.playerScore <= 100
+        && data.opponentScore is number && data.opponentScore >= 0 && data.opponentScore <= 100
+        && data.xpEarned is int && data.xpEarned >= 0 && data.xpEarned <= 500
+        && isValidString(data.bestComeback, 0, 400)
+        && isValidString(data.funniestMoment, 0, 400)
+        && isValidString(data.summary, 0, 600)
+        && data.creativity is number && data.creativity >= 0 && data.creativity <= 100
+        && data.humour is number && data.humour >= 0 && data.humour <= 100
+        && data.originality is number && data.originality >= 0 && data.originality <= 100
+        && data.timing is number && data.timing >= 0 && data.timing <= 100
+        && data.delivery is number && data.delivery >= 0 && data.delivery <= 100
+        && data.status == 'completed'
+        && data.createdAt is timestamp;
+    }
+
+    function isValidBattleMessage(data) {
+      return data.keys().hasAll(['ownerId', 'sender', 'senderName', 'text', 'language', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'sender', 'senderName', 'text', 'language', 'createdAt'])
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.sender in ['player', 'opponent', 'system']
+        && isValidString(data.senderName, 1, 64)
+        && isValidString(data.text, 1, 1200)
+        && isValidString(data.language, 1, 32)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidFriendship(data, friendshipId) {
+      return data.keys().hasAll([
+          'id', 'requesterId', 'recipientId', 'requesterName', 'recipientName', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'requesterId', 'recipientId', 'requesterName', 'recipientName', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.id == friendshipId
+        && isValidId(data.id)
+        && isValidId(data.requesterId)
+        && isValidId(data.recipientId)
+        && data.requesterId != data.recipientId
+        && isValidString(data.requesterName, 1, 64)
+        && isValidString(data.recipientName, 1, 64)
+        && data.status in ['pending', 'accepted', 'blocked']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReport(data, reportId) {
+      return data.keys().hasAll(['id', 'reporterId', 'targetType', 'targetId', 'reason', 'details', 'createdAt'])
+        && data.keys().hasOnly(['id', 'reporterId', 'targetType', 'targetId', 'reason', 'details', 'createdAt'])
+        && data.id == reportId
+        && isValidId(data.id)
+        && data.reporterId == request.auth.uid
+        && isValidId(data.reporterId)
+        && data.targetType in ['user', 'battle', 'ai_response']
+        && isValidString(data.targetId, 1, 128)
+        && isValidString(data.reason, 2, 120)
+        && isValidString(data.details, 0, 800)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTournamentEntry(data, entryId) {
+      return data.keys().hasAll(['id', 'userId', 'tournamentId', 'displayName', 'preferredLanguage', 'createdAt'])
+        && data.keys().hasOnly(['id', 'userId', 'tournamentId', 'displayName', 'preferredLanguage', 'createdAt'])
+        && data.id == entryId
+        && isValidId(data.id)
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && isValidId(data.tournamentId)
+        && isValidString(data.displayName, 1, 64)
+        && isValidString(data.preferredLanguage, 1, 32)
+        && data.createdAt is timestamp;
+    }
+
+    // ---- Collection Rules ----
+    match /public_profiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if isSignedIn() && resource.data.xp >= 0 && request.query.limit <= 50;
+
+      allow create: if isVerified()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidPublicProfile(incoming(), userId)
+        && incoming().xp == 0
+        && incoming().level == 1
+        && incoming().wins == 0
+        && incoming().losses == 0
+        && incoming().streak == 0
+        && incoming().bestStreak == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidPublicProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Update display preferences
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'handle', 'photoUrl', 'preferredLanguage', 'roastIntensity', 'updatedAt'
+          ])
+          ||
+          // Action 2: Record battle progression (strictly bounded XP delta per update)
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'xp', 'level', 'rankTitle', 'league', 'wins', 'losses',
+              'streak', 'bestStreak', 'unlockedCharacters', 'earnedBadges', 'updatedAt'
+            ])
+            && incoming().xp >= existing().xp
+            && incoming().xp <= existing().xp + 500
+            && incoming().wins >= existing().wins
+            && incoming().wins <= existing().wins + 1
+            && incoming().losses >= existing().losses
+            && incoming().losses <= existing().losses + 1
+          )
+        );
+    }
+
+    match /private_users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+
+      allow create: if isVerified()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidPrivateUser(incoming(), userId)
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidPrivateUser(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'email', 'soundEnabled', 'autoSpeak', 'blockedUserIds',
+          'dailyChallengeDate', 'dailyBattlesCount', 'updatedAt'
+        ]);
+    }
+
+    match /battles/{battleId} {
+      allow get: if isSignedIn() && isValidId(battleId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid && request.query.limit <= 50;
+
+      allow create: if isVerified()
+        && isValidId(battleId)
+        && isValidBattle(incoming(), battleId)
+        && incoming().createdAt == request.time;
+
+      // Battles are immutable terminal records once created (no post-hoc tampering)
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(battleId) && existing().ownerId == request.auth.uid;
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(battleId) && isValidId(messageId)
+          && get(/databases/$(database)/documents/battles/$(battleId)).data.ownerId == request.auth.uid;
+        allow list: if isSignedIn()
+          && resource.data.ownerId == request.auth.uid
+          && request.query.limit <= 100;
+
+        allow create: if isVerified()
+          && isValidId(battleId)
+          && isValidId(messageId)
+          && isValidBattleMessage(incoming())
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/battles/$(battleId))
+          && get(/databases/$(database)/documents/battles/$(battleId)).data.ownerId == request.auth.uid;
+
+        allow update, delete: if false;
+      }
+    }
+
+    match /friendships/{friendshipId} {
+      allow get: if isSignedIn() && isValidId(friendshipId)
+        && (existing().requesterId == request.auth.uid || existing().recipientId == request.auth.uid);
+      allow list: if isSignedIn()
+        && (resource.data.requesterId == request.auth.uid || resource.data.recipientId == request.auth.uid)
+        && request.query.limit <= 50;
+
+      allow create: if isVerified()
+        && isValidId(friendshipId)
+        && isValidFriendship(incoming(), friendshipId)
+        && incoming().requesterId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/public_profiles/$(incoming().recipientId));
+
+      allow update: if isVerified()
+        && isValidId(friendshipId)
+        && isValidFriendship(incoming(), friendshipId)
+        && incoming().requesterId == existing().requesterId
+        && incoming().recipientId == existing().recipientId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Recipient accepts or blocks pending request
+          (existing().recipientId == request.auth.uid
+            && existing().status == 'pending'
+            && incoming().status in ['accepted', 'blocked']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+          ||
+          // Either participant blocks an accepted friendship
+          ((existing().requesterId == request.auth.uid || existing().recipientId == request.auth.uid)
+            && incoming().status == 'blocked'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+
+      allow delete: if isVerified() && isValidId(friendshipId)
+        && (existing().requesterId == request.auth.uid || existing().recipientId == request.auth.uid);
+    }
+
+    match /reports/{reportId} {
+      // Reports are create-only; users cannot read or tamper with reports
+      allow create: if isVerified()
+        && isValidId(reportId)
+        && isValidReport(incoming(), reportId)
+        && incoming().createdAt == request.time;
+    }
+
+    match /tournament_entries/{entryId} {
+      allow get: if isSignedIn() && isValidId(entryId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid && request.query.limit <= 50;
+
+      allow create: if isVerified()
+        && isValidId(entryId)
+        && isValidTournamentEntry(incoming(), entryId)
+        && incoming().createdAt == request.time;
+
+      allow delete: if isVerified() && isValidId(entryId) && existing().userId == request.auth.uid;
+    }
+  }
+}
